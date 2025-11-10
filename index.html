@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Informe de Evolución de Plataforma | CCDE</title>
+    <!-- Chosen Palette: Tech Noir (Fondo: bg-slate-900, Texto: text-gray-300, Acentos: text-blue-400 / text-green-400) -->
+    <!-- Application Structure Plan: He rediseñado esto como un "Informe de Evolución" de una sola página. La estructura sigue una narrativa profesional: 1. Cabecera (Hero) con el estado "Operativo". 2. Resumen Ejecutivo (El "Qué"). 3. Análisis de Intervención (El "Cómo"), usando un "stepper" interactivo para detallar las 5 tareas. 4. Dashboard de Validación (La "Prueba"), con KPIs y un gráfico Chart.js. 5. Hoja de Ruta Futura (El "Después"), destacando los planes de IA/Ollama/n8n. Esta estructura es más moderna que un informe estático y está diseñada para impresionar a una audiencia técnica al mostrar no solo lo que se hizo, sino por qué y qué viene después. -->
+    <!-- Visualization & Content Choices: 
+        1. 5 Tareas de Mantenimiento: Transformado en un "stepper" vertical interactivo. Interacción: Clic en el título de la tarea expande/colapsa la descripción con una animación suave. Justificación: Fomenta la exploración y presenta las tareas técnicas de forma limpia y profesional. (Vanilla JS)
+        2. Estado del Sistema (Todo OK): Presentado como un dashboard con dos columnas. A la izquierda, KPIs clave (Versión, DB, PHP). A la derecha, un gráfico de dona de Chart.js. Interacción: Hover sobre el gráfico. Justificación: Comunica el éxito del "100% OK" instantáneamente, de forma visualmente atractiva. (Chart.js/Canvas)
+        3. Tabla de Entorno Detallada: Oculta por defecto. Interacción: Clic en un botón para mostrar/ocultar con una transición. Justificación: Proporciona la "letra pequeña" para colegas técnicos sin abrumar el diseño principal. (Vanilla JS)
+        4. Hoja de Ruta (IA/Ollama/n8n): Presentado como una sección dedicada con "tarjetas" (cards) para cada iniciativa futura. Justificación: Aborda la nueva solicitud del usuario y da a la página un enfoque estratégico y visionario.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            scroll-behavior: smooth;
+        }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 350px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 40vh;
+        }
+
+        .timeline-description {
+            transition: all 0.3s ease-in-out;
+            overflow: hidden;
+            max-height: 0;
+            opacity: 0;
+        }
+
+        .timeline-description.open {
+            max-height: 200px; /* Suficiente para el contenido */
+            opacity: 1;
+            margin-top: 0.75rem; /* 12px */
+            padding-top: 1rem; /* 16px */
+            padding-bottom: 0.5rem; /* 8px */
+        }
+
+        /* Efecto de pulso sutil para el estado "Operativo" */
+        .status-pulse {
+            box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7);
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(74, 222, 128, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(74, 222, 128, 0);
+            }
+        }
+
+        /* Efecto Neón */
+        .neon-glow-blue {
+            text-shadow: 0 0 6px rgba(59, 130, 246, 0.7), 0 0 12px rgba(59, 130, 246, 0.5);
+        }
+        .neon-glow-green {
+            text-shadow: 0 0 6px rgba(74, 222, 128, 0.7), 0 0 12px rgba(74, 222, 128, 0.5);
+        }
+        
+        /* Resplandor en Hover para Tarjetas */
+        .card-hover-glow {
+            transition: box-shadow 0.3s ease-in-out, transform 0.3s ease-in-out;
+        }
+        .card-hover-glow:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.4); /* Resplandor azul */
+        }
+
+    </style>
+</head>
+<body class="bg-slate-900 text-gray-300 antialiased">
+
+    <!-- Navegación -->
+    <nav class="bg-slate-800 shadow-lg sticky top-0 z-50 border-b border-slate-700">
+        <div class="container mx-auto px-6 py-4 flex justify-between items-center max-w-7xl">
+            <a href="https://ccde.site/" target="_blank" rel="noopener noreferrer" class="text-2xl font-bold text-blue-400 hover:text-blue-300 transition-colors neon-glow-blue">
+                CCDE
+            </a>
+            <div class="hidden md:flex space-x-6">
+                <a href="#resumen" class="text-gray-400 hover:text-white transition-colors">Resumen</a>
+                <a href="#analisis" class="text-gray-400 hover:text-white transition-colors">Análisis</a>
+                <a href="#dashboard" class="text-gray-400 hover:text-white transition-colors">Dashboard</a>
+                <a href="#hoja-de-ruta" class="text-gray-400 hover:text-white transition-colors">Hoja de Ruta</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mx-auto p-4 md:p-8 max-w-7xl">
+
+        <!-- 1. Cabecera (Hero) -->
+        <header class="text-center py-16 md:py-24">
+            <h1 class="text-4xl md:text-6xl font-bold text-white">Informe de Evolución de Plataforma</h1>
+            <p class="text-xl md:text-2xl text-gray-400 mt-4">Plataforma de Aprendizaje CCDE</p>
+            <div class="flex justify-center items-center mt-6">
+                <span class="status-pulse w-3 h-3 bg-green-400 rounded-full"></span>
+                <span class="ml-2 text-lg font-medium text-green-400 neon-glow-green">Sistema 100% Operativo</span>
+            </div>
+            <p class="text-sm text-gray-500 mt-2">Mantenimiento completado: 10 de noviembre de 2025</p>
+        </header>
+
+        <!-- 2. Resumen Ejecutivo -->
+        <section id="resumen" class="bg-slate-800 p-8 md:p-10 rounded-xl shadow-lg border border-slate-700 max-w-5xl mx-auto">
+            <h2 class="text-3xl font-bold text-white mb-5 border-l-4 border-blue-400 pl-4">Resumen Ejecutivo</h2>
+            <div class="space-y-4 text-gray-300 text-lg leading-relaxed">
+                <p>Durante el pasado fin de semana, la plataforma estuvo temporalmente fuera de servicio para ejecutar nuestro mantenimiento programado trimestral. El objetivo fue realizar una serie de actualizaciones críticas de *backend* para mejorar el rendimiento, la seguridad y la estabilidad a largo plazo del sistema.</p>
+                <p class="font-semibold text-white">Nos complace informar que todos los trabajos se han completado con éxito. La plataforma vuelve a estar 100% operativa, más rápida y segura que antes.</p>
+            </div>
+        </section>
+
+        <!-- 3. Análisis de Intervención (Timeline Interactivo) -->
+        <section id="analisis" class="mt-16 md:mt-24">
+            <h2 class="text-3xl font-bold text-white mb-12 text-center">Análisis de Intervención Técnica</h2>
+            <div class="relative max-w-3xl mx-auto">
+                <!-- Línea de tiempo -->
+                <div class="absolute left-5 top-0 h-full w-0.5 bg-slate-700" aria-hidden="true"></div>
+                
+                <ol id="timeline" class="relative space-y-2">
+                    
+                    <!-- Tarea 1: Base de Datos -->
+                    <li class="timeline-step relative">
+                        <div class="timeline-marker absolute left-5 -ml-3.5 w-7 h-7 bg-blue-500 rounded-full border-4 border-slate-800 flex items-center justify-center">
+                            <span class="text-white font-bold text-sm">1</span>
+                        </div>
+                        <div class="ml-10">
+                            <h3 class="timeline-title text-xl font-semibold text-white cursor-pointer hover:text-blue-400 transition-colors py-3 flex justify-between items-center">
+                                <span>Actualización del Motor de Base de Datos (MySQL 8.4)</span>
+                                <span class="text-blue-400 text-2xl toggle-icon transition-transform duration-300">›</span>
+                            </h3>
+                            <p class="timeline-description text-gray-400 border-l-2 border-slate-700 pl-4">Se migró el motor de la base de datos a la última versión estable (8.4). Esto resuelve vulnerabilidades de seguridad y mejora drásticamente la eficiencia en la consulta de datos, lo que se traduce en tiempos de carga más rápidos en cursos con muchos usuarios.</p>
+                        </div>
+                    </li>
+
+                    <!-- Tarea 2: Autenticación -->
+                    <li class="timeline-step relative">
+                        <div class="timeline-marker absolute left-5 -ml-3.5 w-7 h-7 bg-blue-500 rounded-full border-4 border-slate-800 flex items-center justify-center">
+                            <span class="text-white font-bold text-sm">2</span>
+                        </div>
+                        <div class="ml-10">
+                            <h3 class="timeline-title text-xl font-semibold text-white cursor-pointer hover:text-blue-400 transition-colors py-3 flex justify-between items-center">
+                                <span>Optimización de Plugins de Autenticación</span>
+                                <span class="text-blue-400 text-2xl toggle-icon transition-transform duration-300">›</span>
+                            </h3>
+                            <p class="timeline-description text-gray-400 border-l-2 border-slate-700 pl-4">Se reconfiguraron los métodos de autenticación (`mysql_native_password` vs. `caching_sha2_password`) para asegurar la compatibilidad total con el nuevo motor de base de datos MySQL 8.4, resolviendo los errores de conexión de PHP 8.0.</p>
+                        </div>
+                    </li>
+                    
+                    <!-- Tarea 3: Almacenamiento -->
+                    <li class="timeline-step relative">
+                        <div class="timeline-marker absolute left-5 -ml-3.5 w-7 h-7 bg-blue-500 rounded-full border-4 border-slate-800 flex items-center justify-center">
+                            <span class="text-white font-bold text-sm">3</span>
+                        </div>
+                        <div class="ml-10">
+                            <h3 class="timeline-title text-xl font-semibold text-white cursor-pointer hover:text-blue-400 transition-colors py-3 flex justify-between items-center">
+                                <span>Re-indexación del Almacenamiento (moodledata)</span>
+                                <span class="text-blue-400 text-2xl toggle-icon transition-transform duration-300">›</span>
+                            </h3>
+                            <p class="timeline-description text-gray-400 border-l-2 border-slate-700 pl-4">Se reestructuró y migró el directorio `filedir` (más de 6 GB de datos) a una ubicación optimizada (`/home/user/moodledata`). Esta corrección de arquitectura mejora drásticamente la seguridad (al sacarlo del `htdocs`) y la velocidad de carga de archivos e imágenes.</p>
+                        </div>
+                    </li>
+
+                    <!-- Tarea 4: Servidor Web -->
+                    <li class="timeline-step relative">
+                        <div class="timeline-marker absolute left-5 -ml-3.5 w-7 h-7 bg-blue-500 rounded-full border-4 border-slate-800 flex items-center justify-center">
+                            <span class="text-white font-bold text-sm">4</span>
+                        </div>
+                        <div class="ml-10">
+                            <h3 class="timeline-title text-xl font-semibold text-white cursor-pointer hover:text-blue-400 transition-colors py-3 flex justify-between items-center">
+                                <span>Parcheo de Configuración NGINX</span>
+                                <span class="text-blue-400 text-2xl toggle-icon transition-transform duration-300">›</span>
+                            </h3>
+                            <p class="timeline-description text-gray-400 border-l-2 border-slate-700 pl-4">Se auditaron y corrigieron errores de sintaxis en los archivos Vhost de NGINX (incluyendo el proxy de Ollama) que impedían el reinicio del servicio, asegurando la compatibilidad de todos los servicios del servidor.</p>
+                        </div>
+                    </li>
+                    
+                    <!-- Tarea 5: Idioma -->
+                    <li class="timeline-step relative">
+                        <div class="timeline-marker absolute left-5 -ml-3.5 w-7 h-7 bg-blue-500 rounded-full border-4 border-slate-800 flex items-center justify-center">
+                            <span class="text-white font-bold text-sm">5</span>
+                        </div>
+                        <div class="ml-10">
+                            <h3 class="timeline-title text-xl font-semibold text-white cursor-pointer hover:text-blue-400 transition-colors py-3 flex justify-between items-center">
+                                <span>Validación de Paquetes de Idioma</span>
+                                <span class="text-blue-400 text-2xl toggle-icon transition-transform duration-300">›</span>
+                            </h3>
+                            <p class="timeline-description text-gray-400 border-l-2 border-slate-700 pl-4">Se reinstalaron y validaron los paquetes de idioma (`es` y `es_mx`) para corregir inconsistencias de archivos que causaban "Errores 500" al editar o crear nuevos cursos, asegurando la integridad de la interfaz de usuario.</p>
+                        </div>
+                    </li>
+
+                </ol>
+            </div>
+        </section>
+
+        <!-- 4. Estado del Sistema (Dashboard) -->
+        <section id="dashboard" class="mt-16 md:mt-24">
+            <h2 class="text-3xl font-bold text-white mb-12 text-center">Dashboard de Validación</h2>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-center bg-slate-800 p-8 md:p-10 rounded-xl shadow-lg border border-slate-700 max-w-6xl mx-auto">
+                <!-- KPIs -->
+                <div class="lg:col-span-2 space-y-6">
+                    <h3 class="text-2xl font-semibold text-white mb-4">Indicadores Clave del Sistema</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="bg-slate-900 p-6 rounded-xl border border-slate-700">
+                            <p class="text-sm text-gray-400">Versión de Moodle</p>
+                            <p class="text-2xl font-bold text-blue-400 neon-glow-blue">4.3.9+</p>
+                            <p class="text-xs text-gray-500">Build: 20241213</p>
+                        </div>
+                        <div class="bg-slate-900 p-6 rounded-xl border border-slate-700">
+                            <p class="text-sm text-gray-400">Motor de Base de Datos</p>
+                            <p class="text-2xl font-bold text-blue-400 neon-glow-blue">MySQL 8.4.7</p>
+                            <p class="text-xs text-gray-500">Requisito: 8.0 (Superado)</p>
+                        </div>
+                        <div class="bg-slate-900 p-6 rounded-xl border border-slate-700">
+                            <p class="text-sm text-gray-400">Versión de PHP</p>
+                            <p class="text-2xl font-bold text-blue-400 neon-glow-blue">8.0.30</p>
+                            <p class="text-xs text-gray-500">Requisito: 8.0 (Cumplido)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gráfico -->
+                <div class="lg:col-span-1 flex flex-col items-center">
+                    <h3 class="text-xl font-semibold text-white text-center mb-4">Comprobaciones de Entorno</h3>
+                    <div class="chart-container">
+                        <canvas id="statusChart"></canvas>
+                    </div>
+                    <p id="chart-percentage" class="text-5xl font-bold text-green-400 mt-[-200px] neon-glow-green"></p>
+                    <p class="text-gray-400 text-lg mt-1">de componentes validados</p>
+                </div>
+            </div>
+
+            <!-- Botón y Tabla Colapsable -->
+            <div class="max-w-6xl mx-auto text-center mt-8">
+                <button id="showDetailsBtn" class="bg-blue-600 text-white font-semibold px-6 py-3 rounded-lg hover:bg-blue-500 transition-all shadow-md">
+                    Ver 27 Comprobaciones Detalladas
+                </button>
+                
+                <div id="detailsTable" class="hidden mt-6 bg-slate-800 p-6 rounded-xl shadow-lg border border-slate-700 text-left overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-700">
+                        <thead class="bg-slate-900">
+                            <tr>
+                                <th class="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">Componente</th>
+                                <th class="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">Reporte</th>
+                                <th class="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">Estatus</th>
+                            </tr>
+                        </thead>
+                        <tbody id="envTableBody" class="divide-y divide-slate-700">
+                            <!-- Los datos se insertarán aquí con JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- 5. Hoja de Ruta (Futuro) -->
+        <section id="hoja-de-ruta" class="mt-16 md:mt-24">
+            <h2 class="text-3xl font-bold text-white mb-12 text-center">Hoja de Ruta: Próximo Trimestre</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+                
+                <!-- Card 1: IA -->
+                <div class="bg-slate-800 p-8 rounded-xl shadow-lg border border-slate-700 card-hover-glow">
+                    <div class="w-12 h-12 bg-blue-900 text-blue-300 rounded-full flex items-center justify-center text-2xl font-bold">1</div>
+                    <h3 class="text-2xl font-semibold text-white mt-5 mb-3">Integración de Asistentes de IA</h3>
+                    <p class="text-gray-400">Implementación de herramientas de IA en el editor de texto de Moodle para asistir a docentes en la creación de contenido, resúmenes automáticos y generación de imágenes descriptivas.</p>
+                </div>
+
+                <!-- Card 2: n8n -->
+                <div class="bg-slate-800 p-8 rounded-xl shadow-lg border border-slate-700 card-hover-glow">
+                    <div class="w-12 h-12 bg-blue-900 text-blue-300 rounded-full flex items-center justify-center text-2xl font-bold">2</div>
+                    <h3 class="text-2xl font-semibold text-white mt-5 mb-3">Automatización de Flujos (n8n)</h3>
+                    <p class="text-gray-400">Integración de la plataforma de automatización n8n para conectar Moodle con otras aplicaciones, automatizar la matriculación, la generación de certificados y las notificaciones avanzadas.</p>
+
+                </div>
+
+                <!-- Card 3: Ollama -->
+                <div class="bg-slate-800 p-8 rounded-xl shadow-lg border border-slate-700 card-hover-glow">
+                    <div class="w-12 h-12 bg-blue-900 text-blue-300 rounded-full flex items-center justify-center text-2xl font-bold">3</div>
+                    <h3 class="text-2xl font-semibold text-white mt-5 mb-3">Servidor de IA Propio (Ollama)</h3>
+                    <p class="text-gray-400">Despliegue de un servidor de IA local (Ollama) con modelos optimizados (ej. Llama 3 8B) para potenciar las herramientas de IA y n8n, garantizando la privacidad de los datos y el control total de los costos.</p>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- 6. Footer -->
+        <footer class="text-center py-16 mt-16 text-gray-400 border-t border-slate-700">
+            <p class="text-lg font-semibold text-gray-200">Johan Tapia, PhD</p>
+            <p class="text-gray-500">Administrador de Plataforma e Investigador de IA</p>
+            <div class="mt-4">
+                <a href="https://www.linkedin.com/in/johan-tapia-192183281/" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:text-blue-300 font-medium transition-colors neon-glow-blue">
+                    Conectar en LinkedIn
+                </a>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            
+            // --- Lógica del Timeline Interactivo (Acordeón) ---
+            const timelineSteps = document.querySelectorAll('.timeline-step .timeline-title');
+            timelineSteps.forEach(title => {
+                title.addEventListener('click', () => {
+                    const description = title.nextElementSibling;
+                    const icon = title.querySelector('.toggle-icon');
+                    const isOpen = description.classList.contains('open');
+
+                    // Cerrar todos los demás
+                    document.querySelectorAll('.timeline-description.open').forEach(openDesc => {
+                        if (openDesc !== description) {
+                            openDesc.classList.remove('open');
+                            openDesc.previousElementSibling.querySelector('.toggle-icon').style.transform = 'rotate(0deg)';
+                        }
+                    });
+
+                    // Abrir o cerrar el actual
+                    if (isOpen) {
+                        description.classList.remove('open');
+                        icon.style.transform = 'rotate(0deg)';
+                    } else {
+                        description.classList.add('open');
+                        icon.style.transform = 'rotate(90deg)';
+                    }
+                });
+            });
+
+            // --- Datos del Entorno ---
+            const envData = [
+                { component: 'moodle', info: 'versión 3.11.8 es obligatoria', report: '4.3.9+ (Build: 20241213)', status: 'OK' },
+                { component: 'database', info: 'mysql (8.4.7)', report: 'versión 8.0 es obligatoria', status: 'OK' },
+                { component: 'php', info: 'versión 8.0.0 es obligatoria', report: '8.0.30', status: 'OK' },
+                { component: 'php_extension', info: 'iconv', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'mbstring', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'curl', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'openssl', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'soap', report: 'debería estar instalado', status: 'OK' },
+                { component: 'php_extension', info: 'ctype', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'zip', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'zlib', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'gd', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'simplexml', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'spl', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'pcre', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'dom', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'xml', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'xmlreader', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'intl', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'json', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'hash', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'fileinfo', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'sodium', report: 'debe estar instalado y activado', status: 'OK' },
+                { component: 'php_extension', info: 'exif', report: 'debería estar instalado', status: 'OK' },
+                { component: 'php_setting', info: 'memory_limit', report: 'detectado ajuste recomendado', status: 'OK' },
+                { component: 'php_setting', info: 'file_uploads', report: 'detectado ajuste recomendado', status: 'OK' },
+                { component: 'php_setting', info: 'opcache.enable', report: 'detectado ajuste recomendado', status: 'OK' }
+            ];
+
+            // --- Lógica de la Tabla Colapsable ---
+            const tableBody = document.getElementById('envTableBody');
+            let checksOK = 0;
+            
+            envData.forEach(item => {
+                if (item.status === 'OK') {
+                    checksOK++;
+                }
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-slate-700';
+                row.innerHTML = `
+                    <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-white">${item.component} (${item.info})</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-400">${item.report}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-sm font-semibold text-green-400 neon-glow-green">${item.status}</td>
+                `;
+                tableBody.appendChild(row);
+            });
+
+            document.getElementById('showDetailsBtn').addEventListener('click', () => {
+                const table = document.getElementById('detailsTable');
+                const btn = document.getElementById('showDetailsBtn');
+                const isHidden = table.classList.contains('hidden');
+                
+                if(isHidden) {
+                    table.classList.remove('hidden');
+                    btn.textContent = 'Ocultar Comprobaciones Detalladas';
+                    btn.classList.remove('bg-blue-600', 'hover:bg-blue-500');
+                    btn.classList.add('bg-gray-700', 'hover:bg-gray-600');
+                } else {
+                    table.classList.add('hidden');
+                    btn.textContent = `Ver ${envData.length} Comprobaciones Detalladas`;
+                    btn.classList.remove('bg-gray-700', 'hover:bg-gray-600');
+                    btn.classList.add('bg-blue-600', 'hover:bg-blue-500');
+                }
+            });
+
+            // --- Lógica del Gráfico (Chart.js) ---
+            const totalChecks = envData.length;
+            const percentageOK = ((checksOK / totalChecks) * 100).toFixed(0);
+            document.getElementById('chart-percentage').textContent = `${percentageOK}%`;
+
+            const ctx = document.getElementById('statusChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Comprobaciones OK', 'Comprobaciones Fallidas'],
+                    datasets: [{
+                        data: [checksOK, totalChecks - checksOK],
+                        backgroundColor: [
+                            '#22c55e', // text-green-500
+                            '#334155'  // text-slate-700
+                        ],
+                        borderColor: '#1e293b', // bg-slate-800
+                        borderWidth: 4,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '80%',
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            enabled: true,
+                            backgroundColor: '#0f172a', // slate-900
+                            titleColor: '#cbd5e1', // slate-300
+                            bodyColor: '#cbd5e1', // slate-300
+                            borderColor: '#334155', // slate-700
+                            borderWidth: 1,
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed !== null) {
+                                        label += context.parsed;
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // --- Navegación Suave (Smooth Scroll) ---
+            document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+                anchor.addEventListener('click', function (e) {
+                    e.preventDefault();
+                    document.querySelector(this.getAttribute('href')).scrollIntoView({
+                        behavior: 'smooth'
+                    });
+                });
+            });
+
+        });
+    </script>
+</body>
+</html>
